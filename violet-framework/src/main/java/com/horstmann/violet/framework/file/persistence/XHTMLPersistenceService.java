@@ -7,15 +7,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
-import javax.swing.text.MutableAttributeSet;
-import javax.swing.text.html.HTML;
-import javax.swing.text.html.HTMLEditorKit;
 
 import org.apache.commons.codec.binary.Base64OutputStream;
 
@@ -26,8 +22,7 @@ import com.horstmann.violet.framework.util.VersionChecker;
 import com.horstmann.violet.product.diagram.abstracts.IGraph;
 
 @ManagedBean
-public class XHTMLPersistenceService implements IFilePersistenceService
-{
+public class XHTMLPersistenceService implements IFilePersistenceService {
 
     private static final String TEMPLATE_FILE = "XHTMLFileTemplate.violet.html";
 
@@ -36,7 +31,7 @@ public class XHTMLPersistenceService implements IFilePersistenceService
     private static final String HTML_INLINE_IMAGE_PREFIX = "data:image/png;base64,";
 
     private static final String TEMPLATE_VERSION_KEY = "${version}";
-    
+
     private static final String TEMPLATE_IMAGE_KEY = "${image}";
 
     private static final String TEMPLATE_XMLCONTENT_KEY = "${content}";
@@ -45,14 +40,12 @@ public class XHTMLPersistenceService implements IFilePersistenceService
 
     @InjectedBean
     private VersionChecker versionChecker;
-    
+
     @Override
-    public void write(IGraph graph, OutputStream out)
-    {
-        try
-        {
+    public void write(IGraph graph, OutputStream out) {
+        try {
             OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-        	InputStream templateAsStream = this.getClass().getResourceAsStream(TEMPLATE_FILE);
+            InputStream templateAsStream = this.getClass().getResourceAsStream(TEMPLATE_FILE);
             String template = getInputStreamContent(templateAsStream);
             ByteArrayOutputStream graphOutputStream = new ByteArrayOutputStream();
             graphPersistenceService.write(graph, graphOutputStream);
@@ -69,16 +62,13 @@ public class XHTMLPersistenceService implements IFilePersistenceService
             imageOutputStream.close();
             base64ImageOutputStream.close();
             writer.close();
-        }
-        catch (IOException e)
-        {
+        } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     @Override
-    public IGraph read(InputStream in) throws IOException
-    {
+    public IGraph read(InputStream in) throws IOException {
         String htmlContent = getInputStreamContent(in);
         String xmlContent = extractXmlContent(htmlContent);
         InputStream xmlContentStream = new ByteArrayInputStream(xmlContent.getBytes(StandardCharsets.UTF_8));
@@ -91,23 +81,19 @@ public class XHTMLPersistenceService implements IFilePersistenceService
             "<script[^>]+id=[\"']content[\"'][^>]*>\\s*<!\\[CDATA\\[(.*?)]]>\\s*</script>",
             Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
 
-    private String extractXmlContent(String html) throws IOException
-    {
+    private String extractXmlContent(String html) throws IOException {
         Matcher matcher = CONTENT_CDATA_PATTERN.matcher(html);
-        if (!matcher.find())
-        {
+        if (!matcher.find()) {
             throw new IOException("Invalid XHTML file format: missing CDATA section in <SCRIPT id=\"content\">");
         }
         return matcher.group(1).trim();
     }
 
-    private String getInputStreamContent(InputStream in) throws IOException
-    {
+    private String getInputStreamContent(InputStream in) throws IOException {
         BufferedInputStream bis = new BufferedInputStream(in);
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int result = bis.read();
-        while (result != -1)
-        {
+        while (result != -1) {
             byte b = (byte) result;
             buf.write(b);
             result = bis.read();
@@ -117,87 +103,6 @@ public class XHTMLPersistenceService implements IFilePersistenceService
         buf.close();
         in.close();
         return content;
-    }
-
-    private class XHTMLPersistenceServiceParserGetter extends HTMLEditorKit
-    {
-        public HTMLEditorKit.Parser getParser()
-        {
-            return super.getParser();
-        }
-    }
-
-    private class XHTMLPersistenceServiceParserCallback extends HTMLEditorKit.ParserCallback
-    {
-
-        private Writer out;
-
-        private boolean inHeader = false;
-
-        public XHTMLPersistenceServiceParserCallback(Writer out)
-        {
-            this.out = out;
-        }
-
-        public void handleStartTag(HTML.Tag tag, MutableAttributeSet attributes, int position)
-        {
-            if (!tag.equals(HTML.Tag.SCRIPT))
-            {
-                return;
-            }
-            if (!attributes.containsAttribute(HTML.getAttributeKey("id"), "content"))
-            {
-                return;
-            }
-            this.inHeader = true;
-        }
-
-        public void handleEndTag(HTML.Tag tag, int position)
-        {
-            if (tag.equals(HTML.Tag.SCRIPT))
-            {
-                if (this.inHeader)
-                {
-                    this.inHeader = false;
-                }
-            }
-            // work around bug in the parser that fails to call flush
-            if (tag.equals(HTML.Tag.HTML)) this.flush();
-        }
-        
-
-        @Override
-        public void handleComment(char[] text, int position)
-        {
-            if (this.inHeader)
-            {
-                try
-                {
-                    String xmlContent = new String(text);
-                    xmlContent = xmlContent.replace("<![CDATA[", "");
-                    xmlContent = xmlContent.replace("]]>", "");
-                    out.write(xmlContent);
-                    out.flush();
-                }
-                catch (IOException ex)
-                {
-                    throw new RuntimeException(ex);
-                }
-            }
-        }
-
-        public void flush()
-        {
-            try
-            {
-                out.flush();
-            }
-            catch (IOException e)
-            {
-                throw new RuntimeException(e);
-            }
-        }
-
     }
 
 }
